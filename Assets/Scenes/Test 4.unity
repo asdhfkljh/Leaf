@@ -745,6 +745,9 @@ MonoBehaviour:
   faceDepth: 1.15
   faceScale: 4
   particleSpread: 0.01
+  trackingStability: 0.45
+  skinShadowLift: 0.16
+  skinToneUnification: 0.1
 --- !u!114 &990967488
 MonoBehaviour:
   m_ObjectHideFlags: 0

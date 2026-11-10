@@ -29,6 +29,14 @@ public sealed class MediaPipeParticleFaceBridge : MonoBehaviour
     [SerializeField, Range(0.25f, 8f)] private float faceScale = 4f;
     [SerializeField, Range(0f, 0.05f)] private float particleSpread = 0.010f;
 
+    [Header("Portrait fidelity")]
+    [Tooltip("Blends consecutive detected meshes so small tracking changes do not make facial features shimmer.")]
+    [SerializeField, Range(0.05f, 1f)] private float trackingStability = 0.45f;
+    [Tooltip("Gently lifts uneven webcam shadows on skin while preserving eyes, brows, nostrils and lips.")]
+    [SerializeField, Range(0f, 0.5f)] private float skinShadowLift = 0.16f;
+    [Tooltip("Keeps a little of the user's cheek colour in every skin particle, avoiding noisy single-pixel colour speckles.")]
+    [SerializeField, Range(0f, 0.5f)] private float skinToneUnification = 0.10f;
+
     private readonly ConcurrentQueue<string> messages = new ConcurrentQueue<string>();
     private Process worker;
     private WebCamTexture webcam;
@@ -41,6 +49,10 @@ public sealed class MediaPipeParticleFaceBridge : MonoBehaviour
     private int[] meshTriangles;
     private int[] sampleA, sampleB, sampleC;
     private Vector3[] sampleWeights;
+    private Vector3[] stabilizedPositions;
+    private Color[] stabilizedColours;
+    private Color sampledSkinTone = Color.clear;
+    private bool hasSampledSkinTone;
 
     [Serializable] private class Request { public int id; public string image; public int rotation; }
     [Serializable] private class Reply
@@ -52,6 +64,7 @@ public sealed class MediaPipeParticleFaceBridge : MonoBehaviour
         public float[] landmarks_flat;
         public float[] landmark_rgb_flat;
         public int[] mesh_triangles_flat;
+        public float[] skin_rgb;
     }
 
     private void OnEnable()
@@ -140,6 +153,11 @@ public sealed class MediaPipeParticleFaceBridge : MonoBehaviour
             else if (reply.type == "face" && reply.id == requestId)
             {
                 inFlight = false;
+                if (reply.skin_rgb != null && reply.skin_rgb.Length == 3)
+                {
+                    sampledSkinTone = new Color(reply.skin_rgb[0], reply.skin_rgb[1], reply.skin_rgb[2], .96f);
+                    hasSampledSkinTone = true;
+                }
                 if (reply.valid && BuildParticleTargets(reply.landmarks_flat, reply.landmark_rgb_flat, reply.mesh_triangles_flat))
                     particleFace.SetFaceTargets(positions, colours);
             }
@@ -156,6 +174,8 @@ public sealed class MediaPipeParticleFaceBridge : MonoBehaviour
         {
             positions = new Vector3[count];
             colours = new Color[count];
+            stabilizedPositions = new Vector3[count];
+            stabilizedColours = new Color[count];
         }
         UpdateMeshSamplingPlan(landmarks, triangles, count);
         // Put the detected face's own ear-line at the local origin. The particle
@@ -179,13 +199,60 @@ public sealed class MediaPipeParticleFaceBridge : MonoBehaviour
             float y = (centerY - (landmarks[offsetA + 1] * weights.x + landmarks[offsetB + 1] * weights.y + landmarks[offsetC + 1] * weights.z)) * faceHeight;
             float z = -((landmarks[offsetA + 2] * weights.x + landmarks[offsetB + 2] * weights.y + landmarks[offsetC + 2] * weights.z) - centerZ) * faceDepth;
             Vector3 spread = DeterministicSpread(i) * particleSpread;
-            positions[i] = new Vector3(x, y, z) * faceScale + spread;
-            colours[i] = new Color(
+            Vector3 targetPosition = new Vector3(x, y, z) * faceScale + spread;
+            Color targetColour = new Color(
                 rgb[offsetA] * weights.x + rgb[offsetB] * weights.y + rgb[offsetC] * weights.z,
                 rgb[offsetA + 1] * weights.x + rgb[offsetB + 1] * weights.y + rgb[offsetC + 1] * weights.z,
                 rgb[offsetA + 2] * weights.x + rgb[offsetB + 2] * weights.y + rgb[offsetC + 2] * weights.z, .96f);
+            float horizontal = ((landmarks[offsetA] * weights.x + landmarks[offsetB] * weights.y + landmarks[offsetC] * weights.z) - centerX) /
+                               Mathf.Max(.001f, landmarks[rightOffset] - landmarks[leftOffset]);
+            float vertical = (centerY - (landmarks[offsetA + 1] * weights.x + landmarks[offsetB + 1] * weights.y + landmarks[offsetC + 1] * weights.z)) /
+                             Mathf.Max(.001f, landmarks[rightOffset] - landmarks[leftOffset]);
+            targetColour = ApplyPortraitLight(targetColour, horizontal, vertical);
+
+            if (!hasTrackedTarget)
+            {
+                stabilizedPositions[i] = targetPosition;
+                stabilizedColours[i] = targetColour;
+            }
+            else
+            {
+                stabilizedPositions[i] = Vector3.Lerp(stabilizedPositions[i], targetPosition, trackingStability);
+                stabilizedColours[i] = Color.Lerp(stabilizedColours[i], targetColour, trackingStability);
+            }
+            positions[i] = stabilizedPositions[i];
+            colours[i] = stabilizedColours[i];
         }
+        hasTrackedTarget = true;
         return true;
+    }
+
+    private bool hasTrackedTarget;
+
+    private Color ApplyPortraitLight(Color colour, float horizontal, float vertical)
+    {
+        // The protection masks deliberately cover identity-heavy details.  The skin
+        // adjustment is therefore a flattering lighting correction, not a face warp.
+        float eyeProtection = Gaussian(horizontal, -.23f, vertical, .16f, .11f, .075f) +
+                              Gaussian(horizontal, .23f, vertical, .16f, .11f, .075f);
+        float mouthProtection = Gaussian(horizontal, 0f, vertical, -.25f, .25f, .075f);
+        float noseProtection = Gaussian(horizontal, 0f, vertical, -.02f, .07f, .20f);
+        float protectedDetail = Mathf.Clamp01(eyeProtection + mouthProtection + noseProtection);
+        float skinWeight = 1f - protectedDetail;
+        if (hasSampledSkinTone)
+            colour = Color.Lerp(colour, sampledSkinTone, skinToneUnification * skinWeight);
+        Color.RGBToHSV(colour, out float hue, out float saturation, out float value);
+        value = Mathf.Lerp(value, Mathf.Sqrt(Mathf.Max(0f, value)), skinShadowLift * skinWeight);
+        colour = Color.HSVToRGB(hue, saturation, value);
+        colour.a = .96f;
+        return colour;
+    }
+
+    private static float Gaussian(float x, float centreX, float y, float centreY, float radiusX, float radiusY)
+    {
+        float dx = (x - centreX) / radiusX;
+        float dy = (y - centreY) / radiusY;
+        return Mathf.Exp(-(dx * dx + dy * dy) * 2f);
     }
 
     private void UpdateMeshSamplingPlan(float[] landmarks, int[] triangles, int count)
