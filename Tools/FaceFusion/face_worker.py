@@ -129,7 +129,14 @@ def face_mesh_triangles(landmarks, np, cv2):
     useful surface for particle sampling, and the face-oval test removes the
     outer triangles that would otherwise bridge the background.
     """
-    points = np.array([(round(v.x * 10000), round(v.y * 10000)) for v in landmarks], dtype=np.int32)
+    # Face landmarks can extend a fraction beyond the camera image at the
+    # frame edge. Subdiv2D rejects those coordinates, so keep every point
+    # inside its 0..10000 triangulation rectangle before inserting it.
+    points = np.array([
+        (np.clip(round(v.x * 10000), 0, 10000),
+         np.clip(round(v.y * 10000), 0, 10000))
+        for v in landmarks
+    ], dtype=np.int32)
     subdivision = cv2.Subdiv2D((0, 0, 10001, 10001))
     lookup = {}
     for index, point in enumerate(points):

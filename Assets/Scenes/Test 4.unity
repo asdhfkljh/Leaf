@@ -359,6 +359,7 @@ GameObject:
   - component: {fileID: 990967489}
   - component: {fileID: 990967490}
   - component: {fileID: 990967491}
+  - component: {fileID: 990967492}
   m_Layer: 0
   m_Name: Authoritycontroller
   m_TagString: Untagged
@@ -738,7 +739,7 @@ MonoBehaviour:
   particleFace: {fileID: 990967486}
   authority: {fileID: 990967480}
   pythonExecutable: Tools/FaceFusion/.venv/bin/python
-  cameraDevice: 
+  cameraDevice: HD Pro Webcam C920
   samplesPerSecond: 8
   faceWidth: 1.91
   faceHeight: 1.7
@@ -838,6 +839,25 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   grainFrames: 1024
   overlap: 0.75
+--- !u!114 &990967492
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 990967479}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2059b6c7c00b74e2b8558ea61dbe45c3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  authorityVisualController: {fileID: 990967480}
+  espBaseUrl: http://192.168.43.13
+  requestTimeoutSeconds: 2
+  logRequests: 1
+  enableKeyboardDiagnostics: 1
+  testHighKey: 289
+  testIdleKey: 290
 --- !u!1 &1086376486
 GameObject:
   m_ObjectHideFlags: 0
