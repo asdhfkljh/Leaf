@@ -1,11 +1,12 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Networking;
 
 /// <summary>
 /// Sends the Studio3 authority result to the ESP32-C3 mechanical eye.
-/// The ESP must be running the AuthorityEye sketch and the computer must be
-/// connected to its Eye-C3 Wi-Fi hotspot (the default address is 192.168.4.1).
+/// Each ESP must be running the AuthorityEye sketch and share the computer's
+/// Wi-Fi network. Assign each board a distinct address below.
 /// </summary>
 public sealed class EspAuthorityEyeBridge : MonoBehaviour
 {
@@ -13,18 +14,23 @@ public sealed class EspAuthorityEyeBridge : MonoBehaviour
     [SerializeField] private AuthorityVisualController authorityVisualController;
 
     [Header("ESP32-C3")]
-    [Tooltip("Use the ESP-C3 access-point address by default. Do not add a trailing slash.")]
-    [SerializeField] private string espBaseUrl = "http://192.168.4.1";
+    [Tooltip("One HTTP address per eye, for example http://192.168.1.61. Do not add trailing slashes.")]
+    [SerializeField] private string[] espBaseUrls =
+    {
+        "http://192.168.1.61",
+        "http://192.168.1.62"
+    };
     [SerializeField, Min(1)] private int requestTimeoutSeconds = 2;
     [SerializeField] private bool logRequests = true;
 
     [Header("Diagnostic test")]
-    [Tooltip("In Play Mode, press F8 to send High directly and F9 to send Idle. This bypasses voice analysis.")]
+    [Tooltip("In Play Mode: F8 sends High, F7 sends Low, F9 sends Idle. This bypasses voice analysis.")]
     [SerializeField] private bool enableKeyboardDiagnostics = true;
     [SerializeField] private KeyCode testHighKey = KeyCode.F8;
+    [SerializeField] private KeyCode testLowKey = KeyCode.F7;
     [SerializeField] private KeyCode testIdleKey = KeyCode.F9;
 
-    private Coroutine requestCoroutine;
+    private readonly List<Coroutine> requestCoroutines = new List<Coroutine>();
 
     private void Awake()
     {
@@ -39,7 +45,7 @@ public sealed class EspAuthorityEyeBridge : MonoBehaviour
     {
         if (authorityVisualController == null) return;
         authorityVisualController.HighStarted += SendHigh;
-        authorityVisualController.LowStarted += SendIdle;
+        authorityVisualController.LowStarted += SendLow;
         authorityVisualController.TextEffectFinished += SendIdle;
         if (logRequests)
             Debug.Log("Mechanical eye bridge is listening for authority events.", this);
@@ -54,6 +60,11 @@ public sealed class EspAuthorityEyeBridge : MonoBehaviour
             Debug.Log("Mechanical eye diagnostic: sending High.", this);
             Send("high");
         }
+        else if (Input.GetKeyDown(testLowKey))
+        {
+            Debug.Log("Mechanical eye diagnostic: sending Low.", this);
+            Send("low");
+        }
         else if (Input.GetKeyDown(testIdleKey))
         {
             Debug.Log("Mechanical eye diagnostic: sending Idle.", this);
@@ -66,12 +77,13 @@ public sealed class EspAuthorityEyeBridge : MonoBehaviour
         if (authorityVisualController != null)
         {
             authorityVisualController.HighStarted -= SendHigh;
-            authorityVisualController.LowStarted -= SendIdle;
+            authorityVisualController.LowStarted -= SendLow;
             authorityVisualController.TextEffectFinished -= SendIdle;
         }
 
-        if (requestCoroutine != null)
-            StopCoroutine(requestCoroutine);
+        foreach (Coroutine coroutine in requestCoroutines)
+            if (coroutine != null) StopCoroutine(coroutine);
+        requestCoroutines.Clear();
     }
 
     // Called by AuthorityVisualController when the voice classifier returns High.
@@ -81,7 +93,13 @@ public sealed class EspAuthorityEyeBridge : MonoBehaviour
         Send("high");
     }
 
-    // Low classification, or the end of a High text effect: stop the eye and close it.
+    private void SendLow()
+    {
+        if (logRequests) Debug.Log("Mechanical eye received LowStarted.", this);
+        Send("low");
+    }
+
+    // The end of a High or Low visual effect returns the eye to autonomous idle.
     private void SendIdle()
     {
         if (logRequests) Debug.Log("Mechanical eye received Idle event.", this);
@@ -90,16 +108,23 @@ public sealed class EspAuthorityEyeBridge : MonoBehaviour
 
     private void Send(string state)
     {
-        if (requestCoroutine != null)
-            StopCoroutine(requestCoroutine);
+        foreach (Coroutine coroutine in requestCoroutines)
+            if (coroutine != null) StopCoroutine(coroutine);
         if (logRequests)
             Debug.Log("Mechanical eye request: " + state, this);
-        requestCoroutine = StartCoroutine(SendRequest(state));
+
+        requestCoroutines.Clear();
+        if (espBaseUrls == null) return;
+        foreach (string baseUrl in espBaseUrls)
+        {
+            if (string.IsNullOrWhiteSpace(baseUrl)) continue;
+            requestCoroutines.Add(StartCoroutine(SendRequest(baseUrl, state)));
+        }
     }
 
-    private IEnumerator SendRequest(string state)
+    private IEnumerator SendRequest(string baseUrl, string state)
     {
-        string url = espBaseUrl.TrimEnd('/') + "/api/authority/" + state;
+        string url = baseUrl.TrimEnd('/') + "/api/authority/" + state;
         using (UnityWebRequest request = UnityWebRequest.Get(url))
         {
             request.timeout = requestTimeoutSeconds;
@@ -107,7 +132,7 @@ public sealed class EspAuthorityEyeBridge : MonoBehaviour
 
             if (request.result != UnityWebRequest.Result.Success)
             {
-                Debug.LogWarning("Mechanical eye did not respond to " + state + ": " + request.error, this);
+                Debug.LogWarning("Mechanical eye at " + baseUrl + " did not respond to " + state + ": " + request.error, this);
             }
             else if (logRequests)
             {
@@ -115,6 +140,5 @@ public sealed class EspAuthorityEyeBridge : MonoBehaviour
             }
         }
 
-        requestCoroutine = null;
     }
 }

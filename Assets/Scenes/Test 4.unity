@@ -852,11 +852,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   authorityVisualController: {fileID: 990967480}
-  espBaseUrl: http://192.168.43.13
+  espBaseUrls:
+  - http://192.168.43.13
+  - http://192.168.43.14
   requestTimeoutSeconds: 2
   logRequests: 1
   enableKeyboardDiagnostics: 1
   testHighKey: 289
+  testLowKey: 288
   testIdleKey: 290
 --- !u!1 &1086376486
 GameObject:
