@@ -364,8 +364,8 @@ public class AuthorityVisualController : MonoBehaviour
     /// <summary>Public trigger for UnityEvents or other scene components.</summary>
     public void PlaySequence()
     {
-        HighRequested?.Invoke();
         BeginMode(AuthorityVisualMode.High);
+        HighRequested?.Invoke();
     }
 
     /// <summary>Public trigger for testing or UnityEvents that should play the low-score behavior.</summary>

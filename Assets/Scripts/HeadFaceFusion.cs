@@ -44,9 +44,9 @@ public class HeadFaceFusion : MonoBehaviour
     private Texture2D frame;
     private GameObject maskObject;
     private float sentAt, nextSample, workerStartedAt;
-    private bool ready, inFlight, armed, textFinished, fadingIn, revealed, workerFailed;
+    private bool ready, inFlight, armed, textFinished, fadingIn, revealed, workerFailed, capturePending;
     private Coroutine transition;
-    private int requestId, session;
+    private int requestId, captureAfterRequestId, session;
 
     [Serializable] private class Reply
     {
@@ -291,6 +291,7 @@ public class HeadFaceFusion : MonoBehaviour
             else if (reply.type == "face" && reply.id == requestId)
             {
                 inFlight = false;
+                bool freshPortraitAvailable = false;
                 if (!string.IsNullOrEmpty(reply.portrait))
                 {
                     var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
@@ -299,14 +300,24 @@ public class HeadFaceFusion : MonoBehaviour
                         if (texture.LoadImage(Convert.FromBase64String(reply.portrait)))
                         {
                             if (latestPortrait != null) Destroy(latestPortrait);
-                            latestPortrait = texture; portraitAt = sentAt;
+                            latestPortrait = texture; portraitAt = Time.unscaledTime;
                             latestHasSkin = TrySkinColour(reply.skin_rgb, out latestSkinColour);
+                            freshPortraitAvailable = true;
                         }
                         else Destroy(texture);
                     }
                     catch { Destroy(texture); }
                 }
                 else { if (latestPortrait != null) Destroy(latestPortrait); latestPortrait = null; latestHasSkin = false; }
+
+                if (capturePending && reply.id > captureAfterRequestId)
+                {
+                    capturePending = false;
+                    if (!freshPortraitAvailable)
+                        Debug.Log("Face reveal: no frontal face in the fresh High snapshot; keeping original head.", this);
+                    else
+                        FreezeLatestPortrait();
+                }
 
             }
         }
@@ -341,8 +352,17 @@ public class HeadFaceFusion : MonoBehaviour
     private void Capture()
     {
         Cancel();
-        if (!ready || workerFailed || portraitMaterial == null || latestPortrait == null || Time.unscaledTime - portraitAt > maximumSnapshotAge)
-        { Debug.Log("Face reveal: no fresh frontal face; keeping original head.", this); return; }
+        if (!ready || workerFailed || portraitMaterial == null)
+        { Debug.Log("Face reveal: detector is unavailable; keeping original head.", this); return; }
+        // Do not reuse the cached portrait: wait for a frame requested after this High.
+        captureAfterRequestId = requestId;
+        capturePending = true;
+        nextSample = 0f;
+    }
+
+    private void FreezeLatestPortrait()
+    {
+        if (latestPortrait == null || Time.unscaledTime - portraitAt > maximumSnapshotAge) return;
         frozenSkinColour = latestSkinColour; frozenHasSkin = latestHasSkin;
         frozenPortrait = Instantiate(latestPortrait);
         portraitMaterial.mainTexture = frozenPortrait;
@@ -383,7 +403,7 @@ public class HeadFaceFusion : MonoBehaviour
     private void Cancel()
     {
         if (transition != null) StopCoroutine(transition);
-        transition = null; armed = false; fadingIn = false; textFinished = false; revealed = false; SetBlend(0);
+        transition = null; armed = false; fadingIn = false; textFinished = false; revealed = false; capturePending = false; SetBlend(0);
         frozenHasSkin = false;
         if (frozenPortrait != null) Destroy(frozenPortrait); frozenPortrait = null;
     }
