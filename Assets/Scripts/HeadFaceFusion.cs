@@ -63,7 +63,9 @@ public class HeadFaceFusion : MonoBehaviour
         if (visualController == null) visualController = GetComponent<AuthorityVisualController>();
         if (head == null || visualController == null || !BuildMaskRenderer())
         { Debug.LogWarning("Face reveal: assign Head and Visual Controller; check face shader.", this); yield break; }
-        visualController.HighStarted += Capture;
+        // HighStarted only fires when the visual mode changes. Listen for every
+        // request so a continuing High classification replaces the frozen face.
+        visualController.HighRequested += Capture;
 
         visualController.HighTextFinished += Finish;
         visualController.SequenceCancelled += Cancel;
@@ -390,7 +392,7 @@ public class HeadFaceFusion : MonoBehaviour
         StopAllCoroutines(); Cancel(); ++session;
         if (visualController != null)
         {
-            visualController.HighStarted -= Capture;
+            visualController.HighRequested -= Capture;
             visualController.HighTextFinished -= Finish; visualController.SequenceCancelled -= Cancel;
         }
         if (webcam != null) { webcam.Stop(); Destroy(webcam); webcam = null; }

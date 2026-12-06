@@ -176,6 +176,8 @@ public class AuthorityVisualController : MonoBehaviour
     private Vector3[][] frozenSpeechVertices;
 
     public event Action HighStarted;
+    /// <summary>Raised for every High request, including requests while High is already active.</summary>
+    public event Action HighRequested;
     public event Action LowStarted;
     public event Action HighMotionStarted;
     public event Action HighTextFinished;
@@ -360,7 +362,11 @@ public class AuthorityVisualController : MonoBehaviour
     }
 
     /// <summary>Public trigger for UnityEvents or other scene components.</summary>
-    public void PlaySequence() => BeginMode(AuthorityVisualMode.High);
+    public void PlaySequence()
+    {
+        HighRequested?.Invoke();
+        BeginMode(AuthorityVisualMode.High);
+    }
 
     /// <summary>Public trigger for testing or UnityEvents that should play the low-score behavior.</summary>
     public void PlayLowSequence() => BeginMode(AuthorityVisualMode.Low);
