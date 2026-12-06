@@ -14,23 +14,27 @@ public sealed class EspAuthorityEyeBridge : MonoBehaviour
     [SerializeField] private AuthorityVisualController authorityVisualController;
 
     [Header("ESP32-C3")]
-    [Tooltip("One HTTP address per eye, for example http://192.168.1.61. Do not add trailing slashes.")]
+    [Tooltip("ESP32-C3 自建热点模式使用 http://192.168.4.1；不要添加结尾斜杠。")]
     [SerializeField] private string[] espBaseUrls =
     {
-        "http://192.168.1.61",
-        "http://192.168.1.62"
+        "http://192.168.4.1"
     };
     [SerializeField, Min(1)] private int requestTimeoutSeconds = 2;
     [SerializeField] private bool logRequests = true;
 
+    [Header("Mechanical Eye Timing")]
+    [Tooltip("High 触发后机械眼同步运动的时间，结束后停止并回到闭眼 Idle。")]
+    [SerializeField, Min(0.1f)] private float highMotionDurationSeconds = 10f;
+
     [Header("Diagnostic test")]
-    [Tooltip("In Play Mode: F8 sends High, F7 sends Low, F9 sends Idle. This bypasses voice analysis.")]
+    [Tooltip("In Play Mode: F8 sends High, F7 tests ignored Low, F9 sends Idle. This bypasses voice analysis.")]
     [SerializeField] private bool enableKeyboardDiagnostics = true;
     [SerializeField] private KeyCode testHighKey = KeyCode.F8;
     [SerializeField] private KeyCode testLowKey = KeyCode.F7;
     [SerializeField] private KeyCode testIdleKey = KeyCode.F9;
 
     private readonly List<Coroutine> requestCoroutines = new List<Coroutine>();
+    private Coroutine stopMotionCoroutine;
 
     private void Awake()
     {
@@ -46,7 +50,8 @@ public sealed class EspAuthorityEyeBridge : MonoBehaviour
         if (authorityVisualController == null) return;
         authorityVisualController.HighStarted += SendHigh;
         authorityVisualController.LowStarted += SendLow;
-        authorityVisualController.TextEffectFinished += SendIdle;
+        // Start both eyes in the requested resting pose: eyelids closed and no motion.
+        SendIdle();
         if (logRequests)
             Debug.Log("Mechanical eye bridge is listening for authority events.", this);
     }
@@ -58,12 +63,11 @@ public sealed class EspAuthorityEyeBridge : MonoBehaviour
         if (Input.GetKeyDown(testHighKey))
         {
             Debug.Log("Mechanical eye diagnostic: sending High.", this);
-            Send("high");
+            SendHigh();
         }
         else if (Input.GetKeyDown(testLowKey))
         {
-            Debug.Log("Mechanical eye diagnostic: sending Low.", this);
-            Send("low");
+            Debug.Log("Mechanical eye diagnostic: Low ignored.", this);
         }
         else if (Input.GetKeyDown(testIdleKey))
         {
@@ -78,7 +82,12 @@ public sealed class EspAuthorityEyeBridge : MonoBehaviour
         {
             authorityVisualController.HighStarted -= SendHigh;
             authorityVisualController.LowStarted -= SendLow;
-            authorityVisualController.TextEffectFinished -= SendIdle;
+        }
+
+        if (stopMotionCoroutine != null)
+        {
+            StopCoroutine(stopMotionCoroutine);
+            stopMotionCoroutine = null;
         }
 
         foreach (Coroutine coroutine in requestCoroutines)
@@ -91,12 +100,14 @@ public sealed class EspAuthorityEyeBridge : MonoBehaviour
     {
         if (logRequests) Debug.Log("Mechanical eye received HighStarted.", this);
         Send("high");
+        if (stopMotionCoroutine != null) StopCoroutine(stopMotionCoroutine);
+        stopMotionCoroutine = StartCoroutine(StopMechanicalEyeAfterDelay());
     }
 
     private void SendLow()
     {
-        if (logRequests) Debug.Log("Mechanical eye received LowStarted.", this);
-        Send("low");
+        // Low 不触发机械眼，也不改变当前姿态。
+        if (logRequests) Debug.Log("Mechanical eye ignored LowStarted.", this);
     }
 
     // The end of a High or Low visual effect returns the eye to autonomous idle.
@@ -104,6 +115,27 @@ public sealed class EspAuthorityEyeBridge : MonoBehaviour
     {
         if (logRequests) Debug.Log("Mechanical eye received Idle event.", this);
         Send("idle");
+    }
+
+    private IEnumerator StopMechanicalEyeAfterDelay()
+    {
+        yield return new WaitForSeconds(highMotionDurationSeconds);
+        if (logRequests) Debug.Log("Mechanical eye High duration finished; stopping motion.", this);
+        SendAction("stop");
+        // Return both eyes to the closed-lid Idle pose after stopping motion.
+        yield return new WaitForSeconds(0.1f);
+        SendIdle();
+        stopMotionCoroutine = null;
+    }
+
+    private void SendAction(string action)
+    {
+        if (espBaseUrls == null) return;
+        foreach (string baseUrl in espBaseUrls)
+        {
+            if (string.IsNullOrWhiteSpace(baseUrl)) continue;
+            requestCoroutines.Add(StartCoroutine(SendActionRequest(baseUrl, action)));
+        }
     }
 
     private void Send(string state)
@@ -140,5 +172,20 @@ public sealed class EspAuthorityEyeBridge : MonoBehaviour
             }
         }
 
+    }
+
+    private IEnumerator SendActionRequest(string baseUrl, string action)
+    {
+        string url = baseUrl.TrimEnd('/') + "/api/action?name=" + UnityWebRequest.EscapeURL(action);
+        using (UnityWebRequest request = UnityWebRequest.PostWwwForm(url, string.Empty))
+        {
+            request.timeout = requestTimeoutSeconds;
+            yield return request.SendWebRequest();
+
+            if (request.result != UnityWebRequest.Result.Success)
+                Debug.LogWarning("Mechanical eye at " + baseUrl + " did not respond to action " + action + ": " + request.error, this);
+            else if (logRequests)
+                Debug.Log("Mechanical eye action: " + action, this);
+        }
     }
 }

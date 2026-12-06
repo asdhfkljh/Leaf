@@ -662,7 +662,7 @@ MonoBehaviour:
   visualController: {fileID: 990967480}
   head: {fileID: 1232253402}
   pythonExecutable: Tools/FaceFusion/.venv/bin/python
-  cameraDevice: 
+  cameraDevice: HD Pro Webcam C920
   sampleInterval: 0.5
   maximumSnapshotAge: 2
   fadeInSeconds: 1.5
@@ -739,7 +739,7 @@ MonoBehaviour:
   particleFace: {fileID: 990967486}
   authority: {fileID: 990967480}
   pythonExecutable: Tools/FaceFusion/.venv/bin/python
-  cameraDevice: HD Pro Webcam C920
+  cameraDevice: 
   samplesPerSecond: 8
   faceWidth: 1.91
   faceHeight: 1.7
@@ -854,9 +854,10 @@ MonoBehaviour:
   authorityVisualController: {fileID: 990967480}
   espBaseUrls:
   - http://192.168.43.13
-  - http://192.168.43.14
+  - http://192.168.43.112
   requestTimeoutSeconds: 2
   logRequests: 1
+  highMotionDurationSeconds: 10
   enableKeyboardDiagnostics: 1
   testHighKey: 289
   testLowKey: 288
