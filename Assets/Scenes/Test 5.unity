@@ -360,6 +360,8 @@ GameObject:
   - component: {fileID: 990967490}
   - component: {fileID: 990967491}
   - component: {fileID: 990967492}
+  - component: {fileID: 990967493}
+  - component: {fileID: 990967494}
   m_Layer: 0
   m_Name: Authoritycontroller
   m_TagString: Untagged
@@ -862,6 +864,43 @@ MonoBehaviour:
   testHighKey: 289
   testLowKey: 288
   testIdleKey: 290
+--- !u!114 &990967493
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 990967479}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9e31d0b824a24f96862375dfbb42e84a, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  visualController: {fileID: 990967480}
+  width: 1.55
+  height: 1.95
+  highCenterOffset: {x: 0.115, y: 0.48, z: 0.06}
+  edgeSegments: 48
+  mirrorHorizontally: 1
+  cameraDevice:
+--- !u!114 &990967494
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 990967479}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c5e21f7862fa4c4e9b7c40de3e5010fd, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  distantPixels: 1100
+  foregroundPixels: 380
+  backgroundColor: {r: 0.006, g: 0.011, b: 0.025, a: 1}
+  horizontalRange: {x: 9, y: 13}
+  verticalRange: {x: -6, y: 8}
+  depthRange: {x: 9, y: 30}
 --- !u!1 &1086376486
 GameObject:
   m_ObjectHideFlags: 0
