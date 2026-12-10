@@ -588,7 +588,7 @@ MonoBehaviour:
   whisperModel: base
   speechLanguage: auto
   transcriptionIntervalSeconds: 2
-  microphoneDevice: 
+  microphoneDevice: Wireless Mic Rx
   targetSampleRate: 48000
   chunkMilliseconds: 100
   maximumRecordingSeconds: 180
