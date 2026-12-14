@@ -712,6 +712,7 @@ MonoBehaviour:
   particleCount: 16000
   particleSize: 0.028
   digitalCloud: 1
+  purpleDigitalFace: 1
   digitalDotSize: 0.02
   cloudRadius: 0.68
   cloudShellThickness: 0.32

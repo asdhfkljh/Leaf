@@ -18,6 +18,7 @@ public sealed class ParticleFacePrototype : MonoBehaviour
 
     [Header("Digital cloud")]
     [SerializeField] private bool digitalCloud = false;
+    [SerializeField] private bool purpleDigitalFace = false;
     [SerializeField] private bool silverOrb = false;
     [SerializeField, Min(0.001f)] private float digitalDotSize = 0.009f;
 
@@ -54,6 +55,7 @@ public sealed class ParticleFacePrototype : MonoBehaviour
     private bool hasLockedHighTarget;
     private float lowStartedAt;
     private Material runtimeMaterial;
+    private float faceEffectBlend;
     private Texture2D digitalDotTexture;
     private GameObject orbitRoot;
     private Material orbitMaterial;
@@ -112,6 +114,12 @@ public sealed class ParticleFacePrototype : MonoBehaviour
         }
 
         float blend = 1f - Mathf.Exp(-transitionSpeed * Time.deltaTime);
+        if (purpleDigitalFace && runtimeMaterial != null)
+        {
+            faceEffectBlend = Mathf.Lerp(faceEffectBlend, state == FaceState.High ? 1f : 0f, blend);
+            runtimeMaterial.SetFloat("_FaceEffect", faceEffectBlend);
+            runtimeMaterial.SetColor("_Tint", cloudColor);
+        }
         float breathing = 1f + Mathf.Sin(Time.time * 0.8f) * 0.075f;
         float lowEnvelope = state == FaceState.Low
             ? Mathf.Exp(-(Time.time - lowStartedAt) / Mathf.Max(0.01f, lowRecoverySeconds))
@@ -261,7 +269,8 @@ public sealed class ParticleFacePrototype : MonoBehaviour
         emission.enabled = false;
         var renderer = particleSystem.GetComponent<ParticleSystemRenderer>();
         renderer.renderMode = ParticleSystemRenderMode.Billboard;
-        Shader shader = Shader.Find("Legacy Shaders/Particles/Alpha Blended") ?? Shader.Find("Sprites/Default");
+        Shader shader = purpleDigitalFace ? Resources.Load<Shader>("PurpleDigitalFace") : null;
+        if (shader == null) shader = Shader.Find("Legacy Shaders/Particles/Alpha Blended") ?? Shader.Find("Sprites/Default");
         if (shader != null)
         {
             runtimeMaterial = new Material(shader) { color = Color.white };
