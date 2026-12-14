@@ -879,6 +879,7 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier:
   opacity: 0.3
+  digitColor: {r: 1, g: 1, b: 1, a: 1}
 --- !u!1 &1086376486
 GameObject:
   m_ObjectHideFlags: 0

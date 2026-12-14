@@ -1,6 +1,10 @@
 Shader "Leaf/Matrix Binary Backdrop"
 {
-    Properties { _Opacity ("Digit opacity", Range(0, 1)) = 0.75 }
+    Properties
+    {
+        _Opacity ("Digit opacity", Range(0, 1)) = 0.75
+        _DigitColor ("Digit color", Color) = (0.025, 0.95, 0.06, 1)
+    }
     SubShader
     {
         Tags { "Queue"="Background" "RenderType"="Background" }
@@ -13,6 +17,7 @@ Shader "Leaf/Matrix Binary Backdrop"
             #include "UnityCG.cginc"
 
             float _Opacity;
+            float4 _DigitColor;
 
             struct appdata { float4 vertex : POSITION; float2 uv : TEXCOORD0; };
             struct v2f { float4 vertex : SV_POSITION; float2 uv : TEXCOORD0; };
@@ -61,8 +66,8 @@ Shader "Leaf/Matrix Binary Backdrop"
                 float light = stream(i.uv, 18.0, 5.0, 0.9);
                 light += stream(i.uv + float2(0.013, 0.0), 31.0, 42.0, 0.48);
                 light += stream(i.uv + float2(0.007, 0.0), 52.0, 81.0, 0.20);
-                float3 black = float3(0.001, 0.004, 0.001);
-                return fixed4(black + float3(0.025, 0.95, 0.06) * saturate(light) * _Opacity, 1.0);
+                float3 black = _DigitColor.rgb * 0.004;
+                return fixed4(black + _DigitColor.rgb * saturate(light) * _Opacity, 1.0);
             }
             ENDCG
         }

@@ -1,10 +1,12 @@
 using UnityEngine;
 
-/// <summary>A camera-aligned field of animated green binary digits.</summary>
+/// <summary>A camera-aligned field of animated binary digits.</summary>
 [DisallowMultipleComponent]
 public sealed class DigitalDataBackdrop : MonoBehaviour
 {
     [SerializeField, Range(0f, 1f)] private float opacity = 0.75f;
+
+    [SerializeField] private Color digitColor = new Color(0.025f, 0.95f, 0.06f, 1f);
 
     private Camera targetCamera;
     private GameObject backdrop;
@@ -32,6 +34,8 @@ public sealed class DigitalDataBackdrop : MonoBehaviour
         backdrop.transform.SetParent(targetCamera.transform, false);
         Destroy(backdrop.GetComponent<Collider>());
         material = new Material(shader);
+        material.SetColor("_DigitColor", digitColor);
+        material.SetFloat("_Opacity", opacity);
         backdrop.GetComponent<MeshRenderer>().sharedMaterial = material;
         ResizeBackdrop();
     }
@@ -48,6 +52,7 @@ public sealed class DigitalDataBackdrop : MonoBehaviour
             effect.enabled = false;
         }
         material.SetFloat("_Opacity", opacity);
+        material.SetColor("_DigitColor", digitColor);
         ResizeBackdrop();
     }
 
