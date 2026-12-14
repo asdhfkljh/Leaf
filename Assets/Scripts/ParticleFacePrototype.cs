@@ -133,6 +133,16 @@ public sealed class ParticleFacePrototype : MonoBehaviour
             {
                 target = hasLockedHighTarget ? lockedFaceTargets[i] : faceTargets[i];
                 targetColor = hasLockedHighTarget ? lockedFaceColors[i] : faceColors[i];
+                if (purpleDigitalFace && i % 7 == 0 && (Mathf.Abs(target.x) > 0.35f || Mathf.Abs(target.y) > 0.55f))
+                {
+                    // A small, stable subset drifts away from the portrait and fades,
+                    // leaving the central facial landmarks intact.
+                    Vector2 outward = new Vector2(target.x, target.y * 0.65f).normalized;
+                    float phase = Mathf.Repeat(Time.time * 0.16f + (i * 0.6180339f), 1f);
+                    float distance = 0.08f + phase * 0.42f;
+                    target += new Vector3(outward.x, outward.y, 0f) * distance;
+                    targetColor.a *= (1f - phase) * 0.8f;
+                }
             }
             else
             {
