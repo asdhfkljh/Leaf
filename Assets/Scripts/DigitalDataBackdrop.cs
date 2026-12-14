@@ -4,6 +4,8 @@ using UnityEngine;
 [DisallowMultipleComponent]
 public sealed class DigitalDataBackdrop : MonoBehaviour
 {
+    [SerializeField, Range(0f, 1f)] private float opacity = 0.75f;
+
     private Camera targetCamera;
     private GameObject backdrop;
     private Material material;
@@ -45,6 +47,7 @@ public sealed class DigitalDataBackdrop : MonoBehaviour
             restoreGrain = true;
             effect.enabled = false;
         }
+        material.SetFloat("_Opacity", opacity);
         ResizeBackdrop();
     }
 
