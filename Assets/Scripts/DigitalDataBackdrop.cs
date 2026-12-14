@@ -1,115 +1,68 @@
 using UnityEngine;
 
-/// <summary>Camera-anchored, procedural data-particle field for Test 5.</summary>
+/// <summary>A camera-aligned field of animated green binary digits.</summary>
 [DisallowMultipleComponent]
 public sealed class DigitalDataBackdrop : MonoBehaviour
 {
-    [SerializeField, Min(100)] private int distantPixels = 1100;
-    [SerializeField, Min(50)] private int foregroundPixels = 380;
-    [SerializeField] private Color backgroundColor = new Color(.006f, .011f, .025f, 1f);
-    [SerializeField] private Vector2 horizontalRange = new Vector2(9f, 13f);
-    [SerializeField] private Vector2 verticalRange = new Vector2(-6f, 8f);
-    [SerializeField] private Vector2 depthRange = new Vector2(9f, 30f);
-
-    private ParticleSystem distant, foreground;
-    private ParticleSystem.Particle[] distantParticles, foregroundParticles;
-    private Material distantMaterial, foregroundMaterial;
-    private readonly Color[] palette =
-    {
-        new Color(.30f, .92f, 1f, .62f), new Color(.16f, .48f, 1f, .55f),
-        new Color(.95f, .26f, .66f, .58f), new Color(.26f, 1f, .60f, .54f),
-        new Color(1f, .34f, .26f, .48f), new Color(.72f, .42f, 1f, .52f)
-    };
+    private Camera targetCamera;
+    private GameObject backdrop;
+    private Material material;
+    private FaceSafeAnalogGrainEffect grain;
+    private bool restoreGrain;
 
     private void OnEnable()
     {
-        Camera camera = Camera.main;
-        if (camera == null) { Debug.LogWarning("Digital data backdrop needs a Main Camera.", this); enabled = false; return; }
-        camera.clearFlags = CameraClearFlags.SolidColor;
-        camera.backgroundColor = backgroundColor;
-        distant = CreateField("Distant data dust", camera.transform, distantPixels, .020f, .075f, .10f, .36f, out distantMaterial);
-        foreground = CreateField("Foreground data blocks", camera.transform, foregroundPixels, .035f, .16f, .22f, .85f, out foregroundMaterial);
-        distantParticles = Seed(distant, distantPixels, false);
-        foregroundParticles = Seed(foreground, foregroundPixels, true);
-    }
-
-    private ParticleSystem CreateField(string name, Transform parent, int count, float minSize, float maxSize, float minSpeed, float maxSpeed, out Material material)
-    {
-        var host = new GameObject(name);
-        host.transform.SetParent(parent, false);
-        var system = host.AddComponent<ParticleSystem>();
-        var main = system.main;
-        main.loop = false; main.playOnAwake = false; main.maxParticles = count;
-        main.startLifetime = 10000f; main.startSpeed = 0f; main.simulationSpace = ParticleSystemSimulationSpace.Local;
-        var emission = system.emission; emission.enabled = false;
-        var renderer = system.GetComponent<ParticleSystemRenderer>();
-        renderer.renderMode = ParticleSystemRenderMode.Billboard;
-        material = new Material(Shader.Find("Legacy Shaders/Particles/Alpha Blended") ?? Shader.Find("Sprites/Default"));
-        material.mainTexture = BuildWhiteTexture();
-        renderer.material = material;
-        system.Emit(count);
-        return system;
-    }
-
-    private ParticleSystem.Particle[] Seed(ParticleSystem system, int count, bool foregroundLayer)
-    {
-        var particles = new ParticleSystem.Particle[count];
-        for (int i = 0; i < count; i++)
+        targetCamera = Camera.main;
+        Shader shader = Resources.Load<Shader>("MatrixBinaryBackdrop");
+        if (targetCamera == null || shader == null)
         {
-            particles[i].position = RandomPosition(foregroundLayer);
-            particles[i].startColor = palette[Random.Range(0, palette.Length)];
-            particles[i].startSize = foregroundLayer ? Random.Range(.035f, .16f) : Random.Range(.020f, .075f);
-            particles[i].velocity = new Vector3(0f, -Random.Range(foregroundLayer ? .22f : .10f, foregroundLayer ? .85f : .36f), 0f);
-            particles[i].remainingLifetime = particles[i].startLifetime = 10000f;
+            Debug.LogWarning("Digital data backdrop needs a Main Camera and its binary shader.", this);
+            enabled = false;
+            return;
         }
-        system.SetParticles(particles, particles.Length);
-        return particles;
-    }
 
-    private Vector3 RandomPosition(bool foregroundLayer)
-    {
-        float x = Random.Range(-horizontalRange.x, horizontalRange.x);
-        float y = Random.Range(verticalRange.x, verticalRange.y);
-        float z = Random.Range(foregroundLayer ? depthRange.x : depthRange.x + 5f, foregroundLayer ? depthRange.y - 6f : depthRange.y);
-        // Keep the central portrait lane comparatively clear.
-        if (Mathf.Abs(x) < 1.2f && y > -1.2f && y < 3.6f) x += x < 0 ? -1.5f : 1.5f;
-        return new Vector3(x, y, z);
+        grain = targetCamera.GetComponent<FaceSafeAnalogGrainEffect>();
+        restoreGrain = grain != null && grain.enabled;
+        if (grain != null) grain.enabled = false;
+
+        backdrop = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        backdrop.name = "Binary data backdrop";
+        backdrop.transform.SetParent(targetCamera.transform, false);
+        Destroy(backdrop.GetComponent<Collider>());
+        material = new Material(shader);
+        backdrop.GetComponent<MeshRenderer>().sharedMaterial = material;
+        ResizeBackdrop();
     }
 
     private void LateUpdate()
     {
-        Animate(distant, distantParticles, false);
-        Animate(foreground, foregroundParticles, true);
-    }
-
-    private void Animate(ParticleSystem system, ParticleSystem.Particle[] particles, bool foregroundLayer)
-    {
-        if (system == null || particles == null) return;
-        for (int i = 0; i < particles.Length; i++)
+        if (targetCamera == null || backdrop == null) return;
+        // Another component can create the grain effect after this backdrop starts.
+        var effect = targetCamera.GetComponent<FaceSafeAnalogGrainEffect>();
+        if (effect != null && effect.enabled)
         {
-            if (particles[i].position.y < verticalRange.x)
-            {
-                particles[i].position = RandomPosition(foregroundLayer);
-                particles[i].startColor = palette[Random.Range(0, palette.Length)];
-            }
-            float flicker = .72f + Mathf.Sin(Time.time * (foregroundLayer ? 4.5f : 2.2f) + i * .73f) * .28f;
-            Color c = particles[i].startColor; c.a = (foregroundLayer ? .52f : .36f) * flicker; particles[i].startColor = c;
+            grain = effect;
+            restoreGrain = true;
+            effect.enabled = false;
         }
-        system.SetParticles(particles, particles.Length);
+        ResizeBackdrop();
     }
 
-    private static Texture2D BuildWhiteTexture()
+    private void ResizeBackdrop()
     {
-        var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-        texture.SetPixels(new[] { Color.white, Color.white, Color.white, Color.white }); texture.Apply();
-        return texture;
+        float distance = Mathf.Min(targetCamera.farClipPlane * .9f, Mathf.Max(targetCamera.nearClipPlane + .1f, 10f));
+        float height = targetCamera.orthographic ? targetCamera.orthographicSize * 2f :
+            2f * distance * Mathf.Tan(targetCamera.fieldOfView * .5f * Mathf.Deg2Rad);
+        backdrop.transform.localPosition = new Vector3(0f, 0f, distance);
+        backdrop.transform.localScale = new Vector3(height * targetCamera.aspect, height, 1f);
     }
 
     private void OnDisable()
     {
-        if (distantMaterial != null) Destroy(distantMaterial);
-        if (foregroundMaterial != null) Destroy(foregroundMaterial);
-        if (distant != null) Destroy(distant.gameObject);
-        if (foreground != null) Destroy(foreground.gameObject);
+        if (grain != null && restoreGrain) grain.enabled = true;
+        if (backdrop != null) Destroy(backdrop);
+        if (material != null) Destroy(material);
+        grain = null;
+        restoreGrain = false;
     }
 }
