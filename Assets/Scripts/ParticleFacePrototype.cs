@@ -118,7 +118,6 @@ public sealed class ParticleFacePrototype : MonoBehaviour
         {
             faceEffectBlend = Mathf.Lerp(faceEffectBlend, state == FaceState.High ? 1f : 0f, blend);
             runtimeMaterial.SetFloat("_FaceEffect", faceEffectBlend);
-            runtimeMaterial.SetColor("_Tint", cloudColor);
         }
         float breathing = 1f + Mathf.Sin(Time.time * 0.8f) * 0.075f;
         float lowEnvelope = state == FaceState.Low
