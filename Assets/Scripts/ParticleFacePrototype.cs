@@ -18,6 +18,7 @@ public sealed class ParticleFacePrototype : MonoBehaviour
 
     [Header("Digital cloud")]
     [SerializeField] private bool digitalCloud = false;
+    [SerializeField] private bool silverOrb = false;
     [SerializeField, Min(0.001f)] private float digitalDotSize = 0.009f;
 
     [Header("Motion")]
@@ -54,6 +55,8 @@ public sealed class ParticleFacePrototype : MonoBehaviour
     private float lowStartedAt;
     private Material runtimeMaterial;
     private Texture2D digitalDotTexture;
+    private GameObject orbitRoot;
+    private Material orbitMaterial;
     private const int DigitalRows = 48;
     private const int DigitalColumns = 64;
 
@@ -77,6 +80,8 @@ public sealed class ParticleFacePrototype : MonoBehaviour
         }
         if (runtimeMaterial != null) Destroy(runtimeMaterial);
         if (digitalDotTexture != null) Destroy(digitalDotTexture);
+        if (orbitRoot != null) Destroy(orbitRoot);
+        if (orbitMaterial != null) Destroy(orbitMaterial);
     }
 
     private void Update()
@@ -88,6 +93,11 @@ public sealed class ParticleFacePrototype : MonoBehaviour
     private void LateUpdate()
     {
         if (particles == null) return;
+        if (orbitRoot != null)
+        {
+            orbitRoot.SetActive(state != FaceState.High);
+            orbitRoot.transform.localRotation = Quaternion.Euler(0f, Time.time * 12f, Time.time * 8f);
+        }
 
         float blend = 1f - Mathf.Exp(-transitionSpeed * Time.deltaTime);
         float breathing = 1f + Mathf.Sin(Time.time * 0.8f) * 0.075f;
@@ -116,7 +126,13 @@ public sealed class ParticleFacePrototype : MonoBehaviour
                                     * cloudSurfaceWaveAmplitude;
                 target = cloudTargets[i] * breathing + direction * surfaceWave;
                 targetColor = cloudColor;
-                if (digitalCloud)
+                if (silverOrb)
+                {
+                    float shimmer = 0.5f + 0.5f * Mathf.Sin(i * 17.13f + Time.time * 1.7f);
+                    float light = Mathf.Lerp(0.25f, 1f, shimmer) * Mathf.Lerp(0.55f, 1f, Mathf.Abs(direction.z));
+                    targetColor = new Color(light, light, light, i < 6000 ? 0.75f : 0f);
+                }
+                else if (digitalCloud)
                 {
                     float gradient = Mathf.Clamp01((direction.y + 1f) * 0.5f);
                     targetColor = Color.Lerp(new Color(0.65f, 0.16f, 1f, 0.9f), cloudColor, gradient);
@@ -130,7 +146,7 @@ public sealed class ParticleFacePrototype : MonoBehaviour
                 }
             }
 
-            if (digitalCloud)
+            if (digitalCloud || silverOrb)
                 particles[i].startSize = Mathf.Lerp(particles[i].startSize, state == FaceState.High ? particleSize : digitalDotSize, blend);
             particles[i].position = Vector3.Lerp(particles[i].position, target, blend);
             particles[i].startColor = Color.Lerp((Color)particles[i].startColor, targetColor, blend);
@@ -237,7 +253,7 @@ public sealed class ParticleFacePrototype : MonoBehaviour
         if (shader != null)
         {
             runtimeMaterial = new Material(shader) { color = Color.white };
-            if (digitalCloud)
+            if (digitalCloud || silverOrb)
             {
                 digitalDotTexture = BuildDigitalDotTexture();
                 runtimeMaterial.mainTexture = digitalDotTexture;
@@ -247,6 +263,7 @@ public sealed class ParticleFacePrototype : MonoBehaviour
         particleSystem.Emit(particleCount);
         particles = new ParticleSystem.Particle[particleCount];
         particleSystem.GetParticles(particles);
+        if (silverOrb) CreateOrbits();
     }
 
     private void BuildTargets()
@@ -259,7 +276,11 @@ public sealed class ParticleFacePrototype : MonoBehaviour
         {
             // Keep the centre open: a loose shell reads as particles, rather than a solid blue disc.
             float radius = cloudRadius * (1f + Random.Range(-cloudShellThickness, cloudShellThickness));
-            if (digitalCloud)
+            if (silverOrb)
+            {
+                cloudTargets[i] = Random.onUnitSphere * cloudRadius * Random.Range(0.86f, 1.04f);
+            }
+            else if (digitalCloud)
             {
                 int dot = i % (DigitalRows * DigitalColumns);
                 float latitude = ((dot / DigitalColumns + 0.5f) / DigitalRows - 0.5f) * Mathf.PI;
@@ -272,11 +293,39 @@ public sealed class ParticleFacePrototype : MonoBehaviour
             faceColors[i] = MakeProceduralFaceColour(faceTargets[i]);
             particles[i].position = cloudTargets[i];
             particles[i].startColor = digitalCloud && i >= DigitalRows * DigitalColumns ? Color.clear : cloudColor;
-            if (digitalCloud) particles[i].startSize = digitalDotSize;
+            if (digitalCloud || silverOrb) particles[i].startSize = digitalDotSize;
             particles[i].remainingLifetime = 9999f;
         }
         particleSystem.SetParticles(particles, particleCount);
         FaceSafeAnalogGrainEffect.EnsureOn(Camera.main);
+    }
+
+    private void CreateOrbits()
+    {
+        Shader shader = Shader.Find("Sprites/Default");
+        if (shader == null) return;
+        orbitMaterial = new Material(shader);
+        orbitRoot = new GameObject("Silver orb orbital trails");
+        orbitRoot.transform.SetParent(particleSystem.transform, false);
+        for (int ring = 0; ring < 3; ring++)
+        {
+            var host = new GameObject("Orbit " + (ring + 1));
+            host.transform.SetParent(orbitRoot.transform, false);
+            host.transform.localRotation = Quaternion.Euler(55f + ring * 29f, ring * 63f, ring * 47f);
+            var line = host.AddComponent<LineRenderer>();
+            line.useWorldSpace = false;
+            line.loop = true;
+            line.positionCount = 128;
+            line.widthMultiplier = 0.025f;
+            line.sharedMaterial = orbitMaterial;
+            line.startColor = line.endColor = new Color(0.75f, 0.84f, 1f, 0.55f);
+            float radius = cloudRadius * (1.45f + ring * 0.18f);
+            for (int i = 0; i < line.positionCount; i++)
+            {
+                float angle = i * Mathf.PI * 2f / line.positionCount;
+                line.SetPosition(i, new Vector3(Mathf.Cos(angle) * radius, Mathf.Sin(angle) * radius, 0f));
+            }
+        }
     }
 
     private static Texture2D BuildDigitalDotTexture()

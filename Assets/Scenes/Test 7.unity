@@ -711,8 +711,9 @@ MonoBehaviour:
   worldCenter: {x: 0.115, y: 2.6, z: 0}
   particleCount: 16000
   particleSize: 0.028
-  digitalCloud: 1
-  digitalDotSize: 0.02
+  digitalCloud: 0
+  silverOrb: 1
+  digitalDotSize: 0.008
   cloudRadius: 0.68
   cloudShellThickness: 0.32
   cloudSurfaceWaveAmplitude: 0.055
@@ -723,7 +724,7 @@ MonoBehaviour:
   lockFaceTargetDuringHigh: 1
   enableKeyboardPreview: 1
   idleKey: 105
-  cloudColor: {r: 0.545, g: 0.325, b: 0.996, a: 1}
+  cloudColor: {r: 0.9, g: 0.9, b: 0.95, a: 0.85}
   shadowColor: {r: 0.2, g: 0.07, b: 0.1, a: 0.95}
   skinColor: {r: 1, g: 0.55, b: 0.36, a: 0.95}
   highlightColor: {r: 1, g: 0.88, b: 0.67, a: 0.95}
