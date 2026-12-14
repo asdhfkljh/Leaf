@@ -712,7 +712,7 @@ MonoBehaviour:
   particleCount: 16000
   particleSize: 0.028
   digitalCloud: 1
-  digitalDotSize: 0.009
+  digitalDotSize: 0.02
   cloudRadius: 0.68
   cloudShellThickness: 0.32
   cloudSurfaceWaveAmplitude: 0.055
@@ -723,7 +723,7 @@ MonoBehaviour:
   lockFaceTargetDuringHigh: 1
   enableKeyboardPreview: 1
   idleKey: 105
-  cloudColor: {r: 0.08, g: 0.72, b: 1, a: 0.9}
+  cloudColor: {r: 0.35, g: 0.9, b: 1, a: 1}
   shadowColor: {r: 0.2, g: 0.07, b: 0.1, a: 0.95}
   skinColor: {r: 1, g: 0.55, b: 0.36, a: 0.95}
   highlightColor: {r: 1, g: 0.88, b: 0.67, a: 0.95}
@@ -877,6 +877,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c5e21f7862fa4c4e9b7c40de3e5010fd, type: 3}
   m_Name:
   m_EditorClassIdentifier:
+  opacity: 0.3
 --- !u!1 &1086376486
 GameObject:
   m_ObjectHideFlags: 0
