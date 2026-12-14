@@ -57,6 +57,8 @@ public sealed class ParticleFacePrototype : MonoBehaviour
     private Texture2D digitalDotTexture;
     private GameObject orbitRoot;
     private Material orbitMaterial;
+    private GameObject silverCore;
+    private Material silverCoreMaterial;
     private const int DigitalRows = 48;
     private const int DigitalColumns = 64;
 
@@ -82,6 +84,8 @@ public sealed class ParticleFacePrototype : MonoBehaviour
         if (digitalDotTexture != null) Destroy(digitalDotTexture);
         if (orbitRoot != null) Destroy(orbitRoot);
         if (orbitMaterial != null) Destroy(orbitMaterial);
+        if (silverCore != null) Destroy(silverCore);
+        if (silverCoreMaterial != null) Destroy(silverCoreMaterial);
     }
 
     private void Update()
@@ -97,6 +101,14 @@ public sealed class ParticleFacePrototype : MonoBehaviour
         {
             orbitRoot.SetActive(state != FaceState.High);
             orbitRoot.transform.localRotation = Quaternion.Euler(0f, Time.time * 12f, Time.time * 8f);
+        }
+
+        if (silverCore != null)
+        {
+            silverCore.SetActive(state != FaceState.High);
+            float pulse = 1f + Mathf.Sin(Time.time * 0.8f) * 0.04f;
+            silverCore.transform.localScale = Vector3.one * (cloudRadius * 1.55f * pulse);
+            silverCore.transform.localRotation = Quaternion.Euler(0f, Time.time * 9f, 0f);
         }
 
         float blend = 1f - Mathf.Exp(-transitionSpeed * Time.deltaTime);
@@ -263,7 +275,11 @@ public sealed class ParticleFacePrototype : MonoBehaviour
         particleSystem.Emit(particleCount);
         particles = new ParticleSystem.Particle[particleCount];
         particleSystem.GetParticles(particles);
-        if (silverOrb) CreateOrbits();
+        if (silverOrb)
+        {
+            CreateOrbits();
+            CreateSilverCore();
+        }
     }
 
     private void BuildTargets()
@@ -298,6 +314,22 @@ public sealed class ParticleFacePrototype : MonoBehaviour
         }
         particleSystem.SetParticles(particles, particleCount);
         FaceSafeAnalogGrainEffect.EnsureOn(Camera.main);
+    }
+
+    private void CreateSilverCore()
+    {
+        Shader shader = Shader.Find("Standard");
+        if (shader == null) return;
+        silverCore = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        silverCore.name = "Silver orb core";
+        silverCore.transform.SetParent(particleSystem.transform, false);
+        silverCore.transform.localScale = Vector3.one * (cloudRadius * 1.55f);
+        Destroy(silverCore.GetComponent<Collider>());
+        silverCoreMaterial = new Material(shader);
+        silverCoreMaterial.color = new Color(0.58f, 0.62f, 0.68f, 1f);
+        silverCoreMaterial.SetFloat("_Metallic", 0.55f);
+        silverCoreMaterial.SetFloat("_Glossiness", 0.8f);
+        silverCore.GetComponent<MeshRenderer>().sharedMaterial = silverCoreMaterial;
     }
 
     private void CreateOrbits()
