@@ -711,6 +711,8 @@ MonoBehaviour:
   worldCenter: {x: 0.115, y: 2.6, z: 0}
   particleCount: 16000
   particleSize: 0.028
+  digitalCloud: 1
+  digitalDotSize: 0.009
   cloudRadius: 0.68
   cloudShellThickness: 0.32
   cloudSurfaceWaveAmplitude: 0.055

@@ -16,6 +16,10 @@ public sealed class ParticleFacePrototype : MonoBehaviour
     [SerializeField, Min(100)] private int particleCount = 2400;
     [SerializeField, Min(0.001f)] private float particleSize = 0.022f;
 
+    [Header("Digital cloud")]
+    [SerializeField] private bool digitalCloud = false;
+    [SerializeField, Min(0.001f)] private float digitalDotSize = 0.009f;
+
     [Header("Motion")]
     [SerializeField, Min(0.01f)] private float cloudRadius = 0.48f;
     [Tooltip("How deep particles extend inward/outward from the loose cloud shell.")]
@@ -49,6 +53,9 @@ public sealed class ParticleFacePrototype : MonoBehaviour
     private bool hasLockedHighTarget;
     private float lowStartedAt;
     private Material runtimeMaterial;
+    private Texture2D digitalDotTexture;
+    private const int DigitalRows = 48;
+    private const int DigitalColumns = 64;
 
     public int ParticleCount => particleCount;
 
@@ -69,6 +76,7 @@ public sealed class ParticleFacePrototype : MonoBehaviour
             authority.SequenceCancelled -= OnSequenceCancelled;
         }
         if (runtimeMaterial != null) Destroy(runtimeMaterial);
+        if (digitalDotTexture != null) Destroy(digitalDotTexture);
     }
 
     private void Update()
@@ -100,12 +108,20 @@ public sealed class ParticleFacePrototype : MonoBehaviour
             {
                 Vector3 direction = cloudTargets[i].sqrMagnitude > 0.0001f
                     ? cloudTargets[i].normalized : Vector3.up;
-                float phase = i * 0.6180339f;
+                float phase = digitalCloud
+                    ? direction.y * 5f + Mathf.Atan2(direction.z, direction.x) * 3f
+                    : i * 0.6180339f;
                 float surfaceWave = (Mathf.Sin(Time.time * cloudSurfaceWaveSpeed + phase) +
                                      Mathf.Sin(Time.time * cloudSurfaceWaveSpeed * 0.53f + phase * 1.7f) * 0.5f)
                                     * cloudSurfaceWaveAmplitude;
                 target = cloudTargets[i] * breathing + direction * surfaceWave;
                 targetColor = cloudColor;
+                if (digitalCloud)
+                {
+                    float gradient = Mathf.Clamp01((direction.y + 1f) * 0.5f);
+                    targetColor = Color.Lerp(new Color(0.65f, 0.16f, 1f, 0.9f), cloudColor, gradient);
+                    if (i >= DigitalRows * DigitalColumns) targetColor.a = 0f;
+                }
                 if (lowEnvelope > 0f)
                 {
                     float lowPhase = Time.time * 9f + i * 0.6180339f;
@@ -114,6 +130,8 @@ public sealed class ParticleFacePrototype : MonoBehaviour
                 }
             }
 
+            if (digitalCloud)
+                particles[i].startSize = Mathf.Lerp(particles[i].startSize, state == FaceState.High ? particleSize : digitalDotSize, blend);
             particles[i].position = Vector3.Lerp(particles[i].position, target, blend);
             particles[i].startColor = Color.Lerp((Color)particles[i].startColor, targetColor, blend);
         }
@@ -219,6 +237,11 @@ public sealed class ParticleFacePrototype : MonoBehaviour
         if (shader != null)
         {
             runtimeMaterial = new Material(shader) { color = Color.white };
+            if (digitalCloud)
+            {
+                digitalDotTexture = BuildDigitalDotTexture();
+                runtimeMaterial.mainTexture = digitalDotTexture;
+            }
             renderer.material = runtimeMaterial;
         }
         particleSystem.Emit(particleCount);
@@ -236,15 +259,42 @@ public sealed class ParticleFacePrototype : MonoBehaviour
         {
             // Keep the centre open: a loose shell reads as particles, rather than a solid blue disc.
             float radius = cloudRadius * (1f + Random.Range(-cloudShellThickness, cloudShellThickness));
-            cloudTargets[i] = Random.onUnitSphere * radius;
+            if (digitalCloud)
+            {
+                int dot = i % (DigitalRows * DigitalColumns);
+                float latitude = ((dot / DigitalColumns + 0.5f) / DigitalRows - 0.5f) * Mathf.PI;
+                float longitude = (dot % DigitalColumns) * (2f * Mathf.PI / DigitalColumns);
+                float ring = Mathf.Cos(latitude);
+                cloudTargets[i] = new Vector3(ring * Mathf.Cos(longitude), Mathf.Sin(latitude), ring * Mathf.Sin(longitude)) * cloudRadius;
+            }
+            else cloudTargets[i] = Random.onUnitSphere * radius;
             faceTargets[i] = MakeProceduralFacePoint();
             faceColors[i] = MakeProceduralFaceColour(faceTargets[i]);
             particles[i].position = cloudTargets[i];
-            particles[i].startColor = cloudColor;
+            particles[i].startColor = digitalCloud && i >= DigitalRows * DigitalColumns ? Color.clear : cloudColor;
+            if (digitalCloud) particles[i].startSize = digitalDotSize;
             particles[i].remainingLifetime = 9999f;
         }
         particleSystem.SetParticles(particles, particleCount);
         FaceSafeAnalogGrainEffect.EnsureOn(Camera.main);
+    }
+
+    private static Texture2D BuildDigitalDotTexture()
+    {
+        const int size = 32;
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+        var pixels = new Color32[size * size];
+        for (int y = 0; y < size; y++)
+        for (int x = 0; x < size; x++)
+        {
+            float dx = (x + 0.5f) / size * 2f - 1f;
+            float dy = (y + 0.5f) / size * 2f - 1f;
+            float alpha = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.65f, 1f, Mathf.Sqrt(dx * dx + dy * dy)));
+            pixels[y * size + x] = new Color(1f, 1f, 1f, alpha);
+        }
+        texture.SetPixels32(pixels);
+        texture.Apply();
+        return texture;
     }
 
     private Vector3 MakeProceduralFacePoint()
